@@ -39,7 +39,7 @@ test("sorteia cada resultado apenas quando a pessoa solicita e sempre permite co
   }
 });
 
-test("Guilherme Baldo nunca sorteia Andressa, mesmo em pedidos parciais", () => {
+test("mantém as combinações especiais em sorteios parciais", () => {
   const participants = seedNames.map((name, index) => ({ id: index + 1, name }));
 
   for (const requestOrder of [
@@ -51,19 +51,19 @@ test("Guilherme Baldo nunca sorteia Andressa, mesmo em pedidos parciais", () => 
     for (const giver of requestOrder) {
       const completion = createCompletion(participants, fixedAssignments);
       const recipientId = completion.get(giver.id);
-      if (giver.name === "Guilherme Baldo") {
-        assert.notEqual(
-          participants.find(({ id }) => id === recipientId)?.name,
-          "Andressa",
-        );
-      }
+      if (giver.name === "Andressa") assert.equal(recipientId, 8);
+      if (giver.name === "Guilherme Baldo") assert.notEqual(recipientId, 10);
       fixedAssignments.push({ giverId: giver.id, recipientId });
     }
   }
 
   assert.throws(
-    () => createCompletion(participants, [{ giverId: 13, recipientId: 10 }]),
-    /atribuição inválida/,
+    () => createCompletion(participants, [{ giverId: 10, recipientId: 11 }]),
+    /incompatível/,
+  );
+  assert.throws(
+    () => createCompletion(participants, [{ giverId: 1, recipientId: 8 }]),
+    /incompatível/,
   );
 });
 
@@ -79,12 +79,19 @@ test("executa cem sorteios completos com o grupo cadastrado", () => {
 
     assert.equal(assignments.size, participants.length);
     assert.equal(new Set(recipients).size, participants.length);
+    const idByName = new Map(participants.map(({ id, name }) => [name, id]));
+    assert.equal(assignments.get(idByName.get("Andressa")), idByName.get("João"));
+    assert.notEqual(assignments.get(idByName.get("Guilherme Baldo")), idByName.get("Andressa"));
     for (const [giverId, recipientId] of assignments) {
       assert.notEqual(giverId, recipientId);
       assert.notEqual(giverByRecipient.get(giverId), giverId);
-      if (giverId === 13) assert.notEqual(recipientId, 10);
     }
   }
+});
+
+test("a lista inicial usa a grafia Luis", () => {
+  assert.ok(seedNames.includes("Luis"));
+  assert.ok(!seedNames.includes("Luiz"));
 });
 
 test("valida quantidade, nomes e endereços de e-mail únicos", () => {

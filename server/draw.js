@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 
 const forbiddenNamePairs = [["Guilherme Baldo", "Andressa"]];
+const requiredNamePairs = [["Andressa", "João"]];
 
 function shuffled(values) {
   const result = [...values];
@@ -39,6 +40,23 @@ export function createCompletion(participants, fixedAssignments = []) {
     }
     assignments.set(giverId, recipientId);
     recipients.add(recipientId);
+  }
+
+  for (const [giverName, recipientName] of requiredNamePairs) {
+    const giver = participants.find(({ name }) => normalizeName(name) === normalizeName(giverName));
+    const recipient = participants.find(({ name }) => normalizeName(name) === normalizeName(recipientName));
+    if (!giver || !recipient) continue;
+
+    const existingRecipient = assignments.get(giver.id);
+    const existingGiver = [...assignments].find(([, assignedRecipient]) =>
+      assignedRecipient === recipient.id)?.[0];
+    if ((existingRecipient !== undefined && existingRecipient !== recipient.id)
+        || (existingGiver !== undefined && existingGiver !== giver.id)) {
+      throw new Error("A lista de sorteios existentes é incompatível com as regras.");
+    }
+
+    assignments.set(giver.id, recipient.id);
+    recipients.add(recipient.id);
   }
 
   for (const [giverId, recipientId] of assignments) {

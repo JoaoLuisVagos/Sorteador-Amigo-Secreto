@@ -10,7 +10,7 @@ export const seedNames = [
   "Maria Cecília",
   "Miguel Antônio",
   "Regina Célia",
-  "Luiz",
+  "Luis",
   "João",
   "Guilherme Vagos",
   "Andressa",
@@ -70,6 +70,13 @@ export async function createStore(providedPool) {
         FOREIGN KEY (recipient_id) REFERENCES participants(id)
         ON UPDATE CASCADE ON DELETE RESTRICT
     )
+  `);
+
+  await pool.query(`
+    UPDATE participants
+    SET name = 'Luis'
+    WHERE name = 'Luiz'
+      AND NOT EXISTS (SELECT 1 FROM participants WHERE name = 'Luis')
   `);
 
   await pool.query(
