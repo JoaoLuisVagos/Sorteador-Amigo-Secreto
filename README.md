@@ -17,7 +17,7 @@ O arquivo `render.yaml` configura o serviço web com Node.js 22, comando de buil
 
 1. Envie este repositório ao GitHub.
 2. No [Render Dashboard](https://dashboard.render.com/), escolha **New → Blueprint**, conecte o repositório e confirme a criação do serviço `amigo-secreto`.
-3. No painel do serviço, preencha `DATABASE_URL`, `DB_SSL_CA`, `GMAIL_USER`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` e `GMAIL_REFRESH_TOKEN`. O Render fornece `PORT` automaticamente.
+3. No painel do serviço, preencha `DATABASE_URL`, `DB_SSL_CA`, `BREVO_API_KEY` e `BREVO_SENDER_EMAIL`. `BREVO_SENDER_NAME` já vem como `Amigo secreto`; o Render fornece `PORT` automaticamente.
 4. Aguarde o deploy ficar **Live** e teste `/api/health`. Compartilhe a URL pública do serviço com os participantes.
 
 O Blueprint usa o plano gratuito do Render. Serviços Free podem dormir após 15 minutos sem tráfego e demorar cerca de um minuto para despertar; a primeira visita após esse período pode esperar. O workflow de health check tenta manter a API ativa, mas o agendamento gratuito não garante disponibilidade contínua.
@@ -28,19 +28,15 @@ O workflow `.github/workflows/keepalive.yml` consulta `GET /api/health` a cada 1
 
 O agendamento do GitHub Actions pode atrasar ou ser desativado por inatividade do repositório. As consultas frequentes podem reduzir a chance de pausa no Supabase, mas projetos gratuitos ainda podem ser pausados e o mecanismo não garante disponibilidade contínua.
 
-## Gmail API sem SMTP
+## Envio de e-mail gratuito pela Brevo
 
-O Render Free bloqueia conexões SMTP de saída. Por isso, o envio usa a Gmail API via HTTPS, que funciona pela porta 443 e não exige mudar de plano. Configure OAuth uma vez:
+O Render Free bloqueia conexões SMTP de saída. O projeto envia por HTTPS à API transacional da Brevo, na porta 443, sem precisar de OAuth nem de SMTP. O plano gratuito da Brevo informa limite de 300 envios por dia. Consulte [os limites atuais do plano Free](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan).
 
-1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto e ative **Gmail API** em **APIs & Services → Library**.
-2. Em **Google Auth Platform**, configure a tela de consentimento OAuth. Para uma conta Gmail pessoal, escolha **External**, adicione sua conta como test user e use o escopo `https://www.googleapis.com/auth/gmail.send`.
-3. Em **Clients**, crie um cliente OAuth do tipo **Web application**, com o redirect URI `https://developers.google.com/oauthplayground`. Guarde o Client ID e o Client Secret como `GMAIL_CLIENT_ID` e `GMAIL_CLIENT_SECRET`.
-4. Abra o [OAuth 2.0 Playground](https://developers.google.com/oauthplayground), clique na engrenagem, habilite **Use your own OAuth credentials**, informe Client ID/Secret, autorize o escopo `https://www.googleapis.com/auth/gmail.send`, troque o código por tokens e copie o **Refresh token** para `GMAIL_REFRESH_TOKEN`. Mantenha esse token em segredo.
-5. Configure `GMAIL_USER` com o endereço Gmail que autorizou o acesso.
+1. Crie uma conta na [Brevo](https://www.brevo.com/), confirme-a e verifique um remetente/endereço ou domínio autorizado no painel.
+2. Em **Settings → SMTP & API → API Keys**, crie uma API key (não é a senha SMTP).
+3. No Render, configure `BREVO_API_KEY` com essa chave e `BREVO_SENDER_EMAIL` com o endereço verificado na Brevo. `BREVO_SENDER_NAME` é opcional e por padrão aparece como “Amigo secreto”.
 
-A API renova o access token automaticamente e envia sem expor o resultado na tela. Se o app OAuth ficar em modo **Testing**, o refresh token de escopos Gmail pode expirar após sete dias; para uso contínuo, publique o app OAuth e siga as etapas de verificação do Google que forem solicitadas.
-
-Para desenvolvimento local, copie `.env.example` para `.env`, preencha os quatro valores Gmail, a URL do Session pooler do Supabase e o certificado raiz em `DB_SSL_CA`. Rode `npm install`, `npm run api` e, em outro terminal, `npm run dev`. O Vite encaminha `/api` à API local.
+Para desenvolvimento local, copie `.env.example` para `.env`, preencha os valores da Brevo, a URL do Session pooler do Supabase e o certificado raiz em `DB_SSL_CA`. Rode `npm install`, `npm run api` e, em outro terminal, `npm run dev`. O Vite encaminha `/api` à API local.
 
 ## Testes
 

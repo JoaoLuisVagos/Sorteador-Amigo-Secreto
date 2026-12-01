@@ -2,13 +2,13 @@ import "dotenv/config";
 import express from "express";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createGmailSender } from "./gmail.js";
+import { createBrevoSender } from "./brevo.js";
 import { createStore } from "./store.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 3001;
 const store = await createStore();
-const gmailSender = createGmailSender();
+const emailSender = createBrevoSender();
 const projectDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const webDirectory = resolve(projectDirectory, "dist");
 
@@ -91,18 +91,9 @@ app.post("/api/participants/:id/draw", async (request, response) => {
     return response.status(400).json({ error: "Digite um e-mail válido para este participante." });
   }
 
-  if (!gmailSender) {
+  if (!emailSender) {
     return response.status(503).json({
-      error: "Configure a integração com o Gmail antes de enviar os resultados.",
-    });
-  }
-
-  try {
-    await gmailSender.getAccessToken();
-  } catch (error) {
-    console.error("Google OAuth verification failed:", error.message);
-    return response.status(502).json({
-      error: "Não foi possível autenticar o Gmail. Revise as credenciais OAuth no Render.",
+      error: "Configure o envio de e-mail antes de enviar os resultados.",
     });
   }
 
@@ -111,7 +102,7 @@ app.post("/api/participants/:id/draw", async (request, response) => {
     claim = await store.claimDraw(id, email);
     if (claim.error) return response.status(claim.statusCode).json({ error: claim.error });
 
-    await gmailSender.sendMail({
+    await emailSender.sendMail({
       to: email,
       ...emailContent(claim.participant.name, claim.recipientName),
     });
