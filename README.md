@@ -17,24 +17,30 @@ O arquivo `render.yaml` configura o serviço web com Node.js 22, comando de buil
 
 1. Envie este repositório ao GitHub.
 2. No [Render Dashboard](https://dashboard.render.com/), escolha **New → Blueprint**, conecte o repositório e confirme a criação do serviço `amigo-secreto`.
-3. No painel do serviço, preencha os valores secretos solicitados: `DATABASE_URL`, `DB_SSL_CA`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`. O Render fornece `PORT` automaticamente.
+3. No painel do serviço, preencha `DATABASE_URL`, `DB_SSL_CA`, `GMAIL_USER`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` e `GMAIL_REFRESH_TOKEN`. O Render fornece `PORT` automaticamente.
 4. Aguarde o deploy ficar **Live** e teste `/api/health`. Compartilhe a URL pública do serviço com os participantes.
 
-O serviço está configurado no plano pago `starter`, pois o plano gratuito do Render suspende serviços web após 15 minutos sem tráfego e leva cerca de um minuto para voltar. Assim, não use o plano gratuito se o sorteador precisar ficar disponível continuamente.
+O Blueprint usa o plano gratuito do Render. Serviços Free podem dormir após 15 minutos sem tráfego e demorar cerca de um minuto para despertar; a primeira visita após esse período pode esperar. O workflow de health check tenta manter a API ativa, mas o agendamento gratuito não garante disponibilidade contínua.
 
 ### Verificação periódica de saúde
 
 O workflow `.github/workflows/keepalive.yml` consulta `GET /api/health` a cada 10 minutos. Esse endpoint verifica o PostgreSQL com `SELECT 1`, então uma chamada bem-sucedida também gera atividade no banco. Para ativar o workflow, no GitHub abra **Settings → Secrets and variables → Actions → Variables**, crie a variável `RENDER_HEALTH_URL` com a URL pública completa, por exemplo `https://amigo-secreto.onrender.com/api/health`, e deixe o workflow na branch padrão do repositório. Também é possível executá-lo manualmente pela aba **Actions**.
 
-O agendamento do GitHub Actions pode atrasar ou ser desativado por inatividade do repositório; ele não é uma garantia de disponibilidade nem substitui um plano pago. O Supabase pode decidir pausar projetos gratuitos mesmo com atividade automatizada. Para disponibilidade confiável, mantenha o Render no plano `starter` e escolha um plano Supabase sem pausa automática.
+O agendamento do GitHub Actions pode atrasar ou ser desativado por inatividade do repositório. As consultas frequentes podem reduzir a chance de pausa no Supabase, mas projetos gratuitos ainda podem ser pausados e o mecanismo não garante disponibilidade contínua.
 
-## Variáveis de ambiente
+## Gmail API sem SMTP
 
-O Blueprint e o `.env.example` usam o SMTP do Gmail: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587` e `SMTP_SECURE=false` (STARTTLS). Em `SMTP_USER`, informe o endereço Gmail completo. Em `SMTP_PASS`, use uma senha de app do Google — não a senha normal da conta. Para criar uma, ative a verificação em duas etapas na Conta Google e gere uma senha de app em [Segurança da Conta Google](https://myaccount.google.com/apppasswords); essa opção pode não aparecer em contas gerenciadas pelo Workspace ou com certas políticas de segurança. Defina `SMTP_FROM` com o endereço Gmail autenticado, por exemplo `Amigo secreto <seuusuario@gmail.com>`.
+O Render Free bloqueia conexões SMTP de saída. Por isso, o envio usa a Gmail API via HTTPS, que funciona pela porta 443 e não exige mudar de plano. Configure OAuth uma vez:
 
-No Render, mantenha `SMTP_HOST`, `SMTP_PORT` e `SMTP_SECURE` com os valores acima e preencha `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM` em **Environment**.
+1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto e ative **Gmail API** em **APIs & Services → Library**.
+2. Em **Google Auth Platform**, configure a tela de consentimento OAuth. Para uma conta Gmail pessoal, escolha **External**, adicione sua conta como test user e use o escopo `https://www.googleapis.com/auth/gmail.send`.
+3. Em **Clients**, crie um cliente OAuth do tipo **Web application**, com o redirect URI `https://developers.google.com/oauthplayground`. Guarde o Client ID e o Client Secret como `GMAIL_CLIENT_ID` e `GMAIL_CLIENT_SECRET`.
+4. Abra o [OAuth 2.0 Playground](https://developers.google.com/oauthplayground), clique na engrenagem, habilite **Use your own OAuth credentials**, informe Client ID/Secret, autorize o escopo `https://www.googleapis.com/auth/gmail.send`, troque o código por tokens e copie o **Refresh token** para `GMAIL_REFRESH_TOKEN`. Mantenha esse token em segredo.
+5. Configure `GMAIL_USER` com o endereço Gmail que autorizou o acesso.
 
-Para desenvolvimento local, copie `.env.example` para `.env`, informe a URL do Session pooler do Supabase, o certificado raiz em `DB_SSL_CA` e as credenciais SMTP. Rode `npm install`, `npm run api` e, em outro terminal, `npm run dev`. O Vite encaminha `/api` à API local.
+A API renova o access token automaticamente e envia sem expor o resultado na tela. Se o app OAuth ficar em modo **Testing**, o refresh token de escopos Gmail pode expirar após sete dias; para uso contínuo, publique o app OAuth e siga as etapas de verificação do Google que forem solicitadas.
+
+Para desenvolvimento local, copie `.env.example` para `.env`, preencha os quatro valores Gmail, a URL do Session pooler do Supabase e o certificado raiz em `DB_SSL_CA`. Rode `npm install`, `npm run api` e, em outro terminal, `npm run dev`. O Vite encaminha `/api` à API local.
 
 ## Testes
 

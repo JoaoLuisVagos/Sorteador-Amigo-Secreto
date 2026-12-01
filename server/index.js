@@ -1,42 +1,19 @@
 import "dotenv/config";
 import express from "express";
-import nodemailer from "nodemailer";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createGmailSender } from "./gmail.js";
 import { createStore } from "./store.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 3001;
 const store = await createStore();
+const gmailSender = createGmailSender();
 const projectDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const webDirectory = resolve(projectDirectory, "dist");
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "16kb" }));
-
-function smtpConfiguration() {
-  const host = process.env.SMTP_HOST?.trim();
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS;
-  const from = process.env.SMTP_FROM?.trim();
-  const smtpPort = Number(process.env.SMTP_PORT) || 587;
-  if (!host || !user || !pass || !from) return null;
-
-  return {
-    from,
-    transporter: nodemailer.createTransport({
-      host,
-      port: smtpPort,
-      secure: process.env.SMTP_SECURE === "true" || smtpPort === 465,
-      auth: { user, pass },
-      connectionTimeout: 15000,
-      greetingTimeout: 10000,
-      socketTimeout: 30000,
-      disableFileAccess: true,
-      disableUrlAccess: true,
-    }),
-  };
-}
 
 function escapeHtml(value) {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -114,19 +91,18 @@ app.post("/api/participants/:id/draw", async (request, response) => {
     return response.status(400).json({ error: "Digite um e-mail válido para este participante." });
   }
 
-  const configuration = smtpConfiguration();
-  if (!configuration) {
+  if (!gmailSender) {
     return response.status(503).json({
-      error: "Configure o servidor SMTP antes de enviar os resultados.",
+      error: "Configure a integração com o Gmail antes de enviar os resultados.",
     });
   }
 
   try {
-    await configuration.transporter.verify();
+    await gmailSender.getAccessToken();
   } catch (error) {
-    console.error("SMTP verification failed:", error.message);
+    console.error("Google OAuth verification failed:", error.message);
     return response.status(502).json({
-      error: "Não foi possível conectar ao servidor de e-mail. Revise as configurações SMTP.",
+      error: "Não foi possível autenticar o Gmail. Revise as credenciais OAuth no Render.",
     });
   }
 
@@ -135,8 +111,7 @@ app.post("/api/participants/:id/draw", async (request, response) => {
     claim = await store.claimDraw(id, email);
     if (claim.error) return response.status(claim.statusCode).json({ error: claim.error });
 
-    await configuration.transporter.sendMail({
-      from: configuration.from,
+    await gmailSender.sendMail({
       to: email,
       ...emailContent(claim.participant.name, claim.recipientName),
     });

@@ -2,7 +2,7 @@ services:
   - type: web
     name: amigo-secreto
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
@@ -11,19 +11,15 @@ services:
         value: production
       - key: DB_CONNECTION_LIMIT
         value: "5"
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_SECURE
-        value: "false"
       - key: DATABASE_URL
         sync: false
       - key: DB_SSL_CA
         sync: false
-      - key: SMTP_USER
+      - key: GMAIL_USER
         sync: false
-      - key: SMTP_PASS
+      - key: GMAIL_CLIENT_ID
         sync: false
-      - key: SMTP_FROM
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
         sync: false
