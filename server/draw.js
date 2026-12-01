@@ -1,5 +1,7 @@
 import { randomInt } from "node:crypto";
 
+const forbiddenNamePairs = [["Guilherme Baldo", "Andressa"]];
+
 function shuffled(values) {
   const result = [...values];
   for (let index = result.length - 1; index > 0; index -= 1) {
@@ -15,6 +17,13 @@ export function createCompletion(participants, fixedAssignments = []) {
   }
 
   const ids = new Set(participants.map(({ id }) => id));
+  const forbiddenAssignments = new Set(
+    forbiddenNamePairs.flatMap(([giverName, recipientName]) => {
+      const giver = participants.find(({ name }) => normalizeName(name) === normalizeName(giverName));
+      const recipient = participants.find(({ name }) => normalizeName(name) === normalizeName(recipientName));
+      return giver && recipient ? [`${giver.id}:${recipient.id}`] : [];
+    }),
+  );
   const assignments = new Map();
   const recipients = new Set();
 
@@ -24,6 +33,9 @@ export function createCompletion(participants, fixedAssignments = []) {
     }
     if (assignments.has(giverId) || recipients.has(recipientId)) {
       throw new Error("A lista de sorteios existentes contém nomes repetidos.");
+    }
+    if (forbiddenAssignments.has(`${giverId}:${recipientId}`)) {
+      throw new Error("A lista de sorteios existentes contém uma atribuição inválida.");
     }
     assignments.set(giverId, recipientId);
     recipients.add(recipientId);
@@ -46,6 +58,7 @@ export function createCompletion(participants, fixedAssignments = []) {
       const options = shuffled(participants.filter((recipient) =>
         !recipients.has(recipient.id)
         && recipient.id !== giver.id
+        && !forbiddenAssignments.has(`${giver.id}:${recipient.id}`)
         && assignments.get(recipient.id) !== giver.id,
       ));
 

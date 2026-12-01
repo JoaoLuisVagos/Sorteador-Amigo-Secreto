@@ -6,7 +6,8 @@ O front-end e a API Node.js são publicados juntos no Render, e os dados ficam n
 
 1. Crie um projeto no [Supabase](https://supabase.com/dashboard).
 2. No projeto, abra **Connect** e copie a connection string PostgreSQL do **Session pooler**. O pooler de sessão funciona melhor quando a API hospedada não tem saída IPv6 garantida.
-3. Guarde a URL como segredo; ela inclui usuário e senha. Ela deve começar com `postgresql://` e exigir TLS (`sslmode=require`). A API cria a tabela e cadastra os 13 nomes na primeira inicialização.
+3. Guarde a URL como segredo; ela inclui usuário e senha. Copie a URL completa que começa com `postgresql://`.
+4. Em **Database → Settings → SSL Configuration**, baixe o certificado raiz do servidor. No Render, configure o conteúdo PEM completo como `DB_SSL_CA`. A API valida o certificado e o hostname durante o TLS. Ela cria a tabela e cadastra os 13 nomes na primeira inicialização.
 
 O plano gratuito do Supabase pode pausar projetos com pouca atividade após sete dias. Para evitar a pausa automática, use um plano pago. A API continuará guardando o estado de cada sorteio no PostgreSQL do Supabase.
 
@@ -16,7 +17,7 @@ O arquivo `render.yaml` configura o serviço web com Node.js 22, comando de buil
 
 1. Envie este repositório ao GitHub.
 2. No [Render Dashboard](https://dashboard.render.com/), escolha **New → Blueprint**, conecte o repositório e confirme a criação do serviço `amigo-secreto`.
-3. No painel do serviço, preencha os valores secretos solicitados: `DATABASE_URL`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`. O Render fornece `PORT` automaticamente.
+3. No painel do serviço, preencha os valores secretos solicitados: `DATABASE_URL`, `DB_SSL_CA`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`. O Render fornece `PORT` automaticamente.
 4. Aguarde o deploy ficar **Live** e teste `/api/health`. Compartilhe a URL pública do serviço com os participantes.
 
 O serviço está configurado no plano pago `starter`, pois o plano gratuito do Render suspende serviços web após 15 minutos sem tráfego e leva cerca de um minuto para voltar. Assim, não use o plano gratuito se o sorteador precisar ficar disponível continuamente.
@@ -33,7 +34,7 @@ O Blueprint e o `.env.example` usam o SMTP do Gmail: `SMTP_HOST=smtp.gmail.com`,
 
 No Render, mantenha `SMTP_HOST`, `SMTP_PORT` e `SMTP_SECURE` com os valores acima e preencha `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM` em **Environment**.
 
-Para desenvolvimento local, copie `.env.example` para `.env`, informe a URL do Session pooler do Supabase e as credenciais SMTP. Rode `npm install`, `npm run api` e, em outro terminal, `npm run dev`. O Vite encaminha `/api` à API local.
+Para desenvolvimento local, copie `.env.example` para `.env`, informe a URL do Session pooler do Supabase, o certificado raiz em `DB_SSL_CA` e as credenciais SMTP. Rode `npm install`, `npm run api` e, em outro terminal, `npm run dev`. O Vite encaminha `/api` à API local.
 
 ## Testes
 

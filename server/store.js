@@ -34,14 +34,19 @@ export function createDatabaseConfig(environment = process.env) {
     throw new Error("DATABASE_URL precisa incluir usuário, senha, host e nome do banco.");
   }
 
-  const sslMode = url.searchParams.get("sslmode");
-  if (sslMode && !["require", "verify-ca", "verify-full"].includes(sslMode)) {
-    throw new Error("DATABASE_URL precisa exigir conexão TLS com sslmode=require.");
+  for (const parameter of ["sslmode", "sslrootcert", "sslcert", "sslkey"]) {
+    url.searchParams.delete(parameter);
   }
-  if (!sslMode) url.searchParams.set("sslmode", "require");
+  if (!environment.DB_SSL_CA?.trim()) {
+    throw new Error("Defina DB_SSL_CA com o certificado raiz SSL do Supabase.");
+  }
 
   return {
     connectionString: url.toString(),
+    ssl: {
+      ca: environment.DB_SSL_CA.trim(),
+      rejectUnauthorized: true,
+    },
     max: Number(environment.DB_CONNECTION_LIMIT) || 5,
     connectionTimeoutMillis: 10000,
     idleTimeoutMillis: 30000,

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCompletion, escapeHtml, validateParticipants } from "./draw.js";
-import { createDatabaseConfig } from "./store.js";
+import { createDatabaseConfig, seedNames } from "./store.js";
 
 function makeParticipants(count) {
   return Array.from({ length: count }, (_, index) => ({
@@ -39,6 +39,54 @@ test("sorteia cada resultado apenas quando a pessoa solicita e sempre permite co
   }
 });
 
+test("Guilherme Baldo nunca sorteia Andressa, mesmo em pedidos parciais", () => {
+  const participants = seedNames.map((name, index) => ({ id: index + 1, name }));
+
+  for (const requestOrder of [
+    [...participants],
+    [...participants].reverse(),
+    [...participants.slice(5), ...participants.slice(0, 5)],
+  ]) {
+    const fixedAssignments = [];
+    for (const giver of requestOrder) {
+      const completion = createCompletion(participants, fixedAssignments);
+      const recipientId = completion.get(giver.id);
+      if (giver.name === "Guilherme Baldo") {
+        assert.notEqual(
+          participants.find(({ id }) => id === recipientId)?.name,
+          "Andressa",
+        );
+      }
+      fixedAssignments.push({ giverId: giver.id, recipientId });
+    }
+  }
+
+  assert.throws(
+    () => createCompletion(participants, [{ giverId: 13, recipientId: 10 }]),
+    /atribuição inválida/,
+  );
+});
+
+test("executa cem sorteios completos com o grupo cadastrado", () => {
+  const participants = seedNames.map((name, index) => ({ id: index + 1, name }));
+
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const assignments = createCompletion(participants);
+    const recipients = [...assignments.values()];
+    const giverByRecipient = new Map(
+      [...assignments].map(([giverId, recipientId]) => [recipientId, giverId]),
+    );
+
+    assert.equal(assignments.size, participants.length);
+    assert.equal(new Set(recipients).size, participants.length);
+    for (const [giverId, recipientId] of assignments) {
+      assert.notEqual(giverId, recipientId);
+      assert.notEqual(giverByRecipient.get(giverId), giverId);
+      if (giverId === 13) assert.notEqual(recipientId, 10);
+    }
+  }
+});
+
 test("valida quantidade, nomes e endereços de e-mail únicos", () => {
   assert.match(validateParticipants(makeParticipants(2)), /entre 3 e 100/);
   assert.match(validateParticipants(makeParticipants(101)), /entre 3 e 100/);
@@ -63,9 +111,10 @@ test("escapa valores inseridos nos e-mails HTML", () => {
   assert.equal(escapeHtml(`<João & "amigos">`), "&lt;João &amp; &quot;amigos&quot;&gt;");
 });
 
-test("lê a URL PostgreSQL do Supabase e exige TLS para conexão", () => {
+test("configura TLS do PostgreSQL com validação do certificado Supabase", () => {
   const configuration = createDatabaseConfig({
-    DATABASE_URL: "postgresql://amigo:senha%40forte@db.example.com:5432/amigo_secreto",
+    DATABASE_URL: "postgresql://amigo:senha%40forte@db.example.com:5432/amigo_secreto?sslmode=disable",
+    DB_SSL_CA: "-----BEGIN CERTIFICATE-----\ncertificado\n-----END CERTIFICATE-----",
     DB_CONNECTION_LIMIT: "3",
   });
 
@@ -75,7 +124,9 @@ test("lê a URL PostgreSQL do Supabase e exige TLS para conexão", () => {
   assert.equal(parsedUrl.username, "amigo");
   assert.equal(parsedUrl.password, "senha%40forte");
   assert.equal(parsedUrl.pathname, "/amigo_secreto");
-  assert.equal(parsedUrl.searchParams.get("sslmode"), "require");
+  assert.equal(parsedUrl.searchParams.has("sslmode"), false);
+  assert.equal(configuration.ssl.ca, "-----BEGIN CERTIFICATE-----\ncertificado\n-----END CERTIFICATE-----");
+  assert.equal(configuration.ssl.rejectUnauthorized, true);
   assert.equal(configuration.max, 3);
   assert.throws(
     () => createDatabaseConfig({ DATABASE_URL: "mysql://amigo:senha@db.example.com/app" }),
@@ -83,8 +134,8 @@ test("lê a URL PostgreSQL do Supabase e exige TLS para conexão", () => {
   );
   assert.throws(
     () => createDatabaseConfig({
-      DATABASE_URL: "postgres://amigo:senha@db.example.com/app?sslmode=disable",
+      DATABASE_URL: "postgres://amigo:senha@db.example.com/app",
     }),
-    /sslmode=require/,
+    /DB_SSL_CA/,
   );
 });
